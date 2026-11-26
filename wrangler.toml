@@ -1,0 +1,13 @@
+name = "noyonxtech-api"
+main = "worker.js"
+compatibility_date = "2026-11-26"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "noyonxtech_db"
+database_id = "a8b30511-c8fe-41a9-ae34-d7ab0c5a1ab6"
