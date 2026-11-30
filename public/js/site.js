@@ -459,7 +459,7 @@ async function chatPage({ params }) {
       await state.svcReady;
       const root = $("#chatRoot"), svc = state.svc;
       if (!svc || svc.failed) { root.innerHTML = `<div class="chat-need"><h3>Chat is unavailable</h3><p class="muted">${esc(svc?.failed?.message || "Please refresh and try again.")}</p><button class="btn btn-primary" onclick="location.reload()">Refresh</button></div>`; return; }
-      state.chatView = new ChatView({ root, svc, presence: state.presence, navigate: (id, replace) => go(id ? "/chat/" + id : "/chat", replace) });
+      state.chatView = new ChatView({ root, svc, presence: state.presence, navigate: (id, replace) => go(id ? "/chat/" + id : "/chat", replace), onExit: () => go("/") });
       await state.chatView.select(params.id || null);
     }
   };

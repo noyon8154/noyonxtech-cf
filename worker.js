@@ -267,6 +267,8 @@ export default {
         h.set("Cache-Control", "no-store");
         return new Response(r.body, { status: r.status, headers: h });
       }
+      // the admin console is only served at /noyonxtech
+      if (url.pathname === "/admin" || url.pathname === "/admin.html") return Response.redirect(new URL("/", url), 302);
       return env.ASSETS.fetch(req);
     } catch (e) {
       if (!(e instanceof HttpError)) console.error(e);

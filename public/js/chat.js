@@ -285,8 +285,8 @@ export function getQuickReplies() { try { const v = JSON.parse(localStorage.getI
 const fmtText = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 
 export class ChatView {
-  constructor({ root, svc, presence, navigate, onInfo }) {
-    Object.assign(this, { root, svc, presence, navigate, onInfo });
+  constructor({ root, svc, presence, navigate, onInfo, onExit }) {
+    Object.assign(this, { root, svc, presence, navigate, onInfo, onExit });
     this.admin = svc.mode === "admin";
     this.id = null; this.filter = "all"; this.q = ""; this.files = []; this.typing = false;
     this.offs = [];
@@ -345,7 +345,11 @@ export class ChatView {
       this.filter = b.dataset.f; this.root.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("active", x === b)); this.drawList();
     }));
     on($.list, "click", e => { const it = e.target.closest("[data-id]"); if (it) this.navigate(it.dataset.id); });
-    on(this.root.querySelector(".wa-back"), "click", () => this.navigate(null));
+    on(this.root.querySelector(".wa-back"), "click", () => {
+      // a visitor with a single chat has no list to go back to (it would reopen at once), so leave the chat
+      if (!this.admin && svc.convs.length <= 1 && this.onExit) this.onExit();
+      else this.navigate(null);
+    });
     on(this.root.querySelector(".wa-peer"), "click", () => { const c = svc.conv(this.id); if (c && this.admin) this.onInfo?.(c); });
     on($.ta, "input", () => { this.autoGrow(); this.updateSend(); if ($.ta.value) svc.sendTyping(); });
     on($.ta, "keydown", e => { if (e.key === "Enter" && !e.shiftKey && !isCoarse()) { e.preventDefault(); this.send(); } });
@@ -385,7 +389,7 @@ export class ChatView {
   }
 
   /* ----- list ----- */
-  online(c) { return !!this.presence?.isOnline(c.peer.id); }
+  online(c) { return !!c.peer.brand || !!this.presence?.isOnline(c.peer.id); } // the site owner is always shown online
   preview(c) {
     const l = c.last;
     if (!l) return c.draft ? "Say hello 👋" : "No messages yet";
