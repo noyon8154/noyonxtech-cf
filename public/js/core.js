@@ -201,7 +201,7 @@ export async function prepImage(file, { max = 1600, quality = .84, square = fals
 export async function uploadPublic(bucket, path, file, opts = {}) {
   const up = await sb.storage.from(bucket).upload(path, file, { contentType: file.type, cacheControl: "31536000", ...opts });
   if (up.error) throw up.error;
-  return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  return up.data.fullPath; // the address returned by ImageKit
 }
 
 /* ---------- optional-feature probes (work with or without the optional SQL upgrade) ---------- */

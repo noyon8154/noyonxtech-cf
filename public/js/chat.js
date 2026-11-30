@@ -155,8 +155,13 @@ export class ChatService extends Emitter {
         if (file) image_url = await uploadPublic("chat-attachments", `${this.me.id}/${uid()}-${safeName(file.name)}`, file);
         const r = await sb.from("messages").insert({ conversation_id: cid, sender_id: this.me.id, body: text || null, image_url }).select("*").single();
         if (r.error) throw r.error;
-        e.ids.add(r.data.id);
         const idx = e.list.findIndex(x => x.id === tmp.id);
+        if (e.ids.has(r.data.id)) { // polling delivered it first
+          if (idx >= 0) e.list.splice(idx, 1);
+          this.emit("remove", { convId: cid, id: tmp.id });
+          continue;
+        }
+        e.ids.add(r.data.id);
         if (idx >= 0) e.list[idx] = r.data;
         this.touch(r.data);
         this.emit("replace", { convId: cid, tmpId: tmp.id, msg: r.data });
