@@ -1,6 +1,8 @@
 name = "noyonxtech-api"
 main = "worker.js"
 compatibility_date = "2026-11-26"
+# keep variables that were added in the Cloudflare dashboard
+keep_vars = true
 
 [assets]
 directory = "./public"

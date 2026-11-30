@@ -11,13 +11,8 @@
 - Supabase SDK/script এবং পুরোনো Supabase URL/key browser config থেকে সরানো হয়েছে
 
 ## 2) Cloudflare-এ Deploy
-1. D1 `noyonxtech_db`-এর Settings > Bindings-এ Worker binding variable name অবশ্যই `DB` এবং database `noyonxtech_db` নির্বাচন করুন।
-2. D1 Console-এ `migration.sql` চালান।
-3. Cloudflare Worker `noyonxtech-api`-এর source upload/replace করে এই folder deploy করুন, অথবা Wrangler দিয়ে:
-   - `npm install`
-   - `npx wrangler deploy`
-4. Worker-এর Assets directory `public` এবং binding `ASSETS` থাকবে (wrangler.toml-এ আছে)।
-5. API health পরীক্ষা: `/api/health`
+`main` branch-এ commit করলেই Cloudflare নিজে deploy করে। Database-এ যে column নেই, Worker নিজেই যোগ করে নেয় (কোনো data মুছে না), তাই হাতে SQL চালাতে হয় না।
+Admin page-এর file: `public/admin.html`, ঠিকানা: `/noyonxtech`।
 
 ## 3) Admin account
 প্রথমে `noyonxtech@gmail.com` দিয়ে সাইটে Registration করুন। তারপর D1 Console-এ চালান:

@@ -7,16 +7,16 @@
   if(body!==undefined)h["Content-Type"]="application/json";
   const r=await fetch(API+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)});
   let j={};try{j=await r.json()}catch{}
-  if(!r.ok)throw new Error(j.error||"Request failed");return j;
+  if(!r.ok)throw Object.assign(new Error(j.error||"Request failed"),{status:r.status});return j;
  }
  const authListeners=new Set();let current=null;
  const auth={
-  async getSession(){if(!token())return {data:{session:null}};try{let j=await call("/auth/me");current={access_token:token(),user:j.user};return {data:{session:current}}}catch{localStorage.removeItem(KEY);return {data:{session:null}}}},
+  async getSession(){if(!token())return {data:{session:null}};try{let j=await call("/auth/me");current={access_token:token(),user:j.user};return {data:{session:current}}}catch(e){if(e.status===401)localStorage.removeItem(KEY);return {data:{session:null}}}},
   onAuthStateChange(fn){authListeners.add(fn);return {data:{subscription:{unsubscribe:()=>authListeners.delete(fn)}}}},
   async signInWithPassword(v){try{let j=await call("/auth/login",v);localStorage.setItem(KEY,j.access_token);current={access_token:j.access_token,user:j.user};authListeners.forEach(f=>f("SIGNED_IN",current));return {data:{user:j.user,session:current},error:null}}catch(error){return {data:{user:null,session:null},error}}},
   async signUp(v){try{let j=await call("/auth/register",{email:v.email,password:v.password,display_name:v.options?.data?.display_name||""});localStorage.setItem(KEY,j.access_token);current={access_token:j.access_token,user:j.user};authListeners.forEach(f=>f("SIGNED_IN",current));return {data:{user:j.user,session:current},error:null}}catch(error){return {data:{user:null,session:null},error}}},
-  async signOut(){try{await call("/auth/logout",{})}catch{}localStorage.removeItem(KEY);current=null;authListeners.forEach(f=>f("SIGNED_OUT",null));return {error:null}},
-  async updateUser(v){try{let j=await call("/auth/update",v);return {data:{user:j.user},error:null}}catch(error){return {data:{user:null},error}}},
+  async signOut(o){try{await call("/auth/logout",{scope:o?.scope||"local"})}catch{}localStorage.removeItem(KEY);current=null;authListeners.forEach(f=>f("SIGNED_OUT",null));return {error:null}},
+  async updateUser(v){try{let j=await call("/auth/update",v);current={access_token:token(),user:j.user};authListeners.forEach(f=>f("USER_UPDATED",current));return {data:{user:j.user},error:null}}catch(error){return {data:{user:null},error}}},
   async resetPasswordForEmail(email){try{await call("/auth/forgot",{email});return {data:{},error:null}}catch(error){return {data:{},error}}}
  };
  class Q {
@@ -41,11 +41,25 @@
    return {data,error:null,count:j.count??null}
   }catch(error){return {data:null,error,count:null}}}
  }
+ // "Realtime" by polling: one timer per channel; the first round only records what already exists.
  class Channel {
-  constructor(){this.handlers=[];this.timer=null;this.last=new Map()}
+  constructor(){this.handlers=[];this.timer=null;this.seen=new Map();this.busy=false}
   on(type,filter,cb){this.handlers.push({type,filter,cb});return this}
-  subscribe(cb){cb?.("SUBSCRIBED");this.handlers.forEach(h=>{if(h.type==="postgres_changes")this.poll(h)});return this}
-  async poll(h){const table=h.filter?.table;if(!table)return;const run=async()=>{try{const j=await call("/db",{table,action:"select",columns:"*",filters:[],orders:[["created_at","asc"]],limit:500});const old=this.last.get(table)||new Map(),next=new Map();for(const row of j.data||[]){next.set(row.id,row);if(!old.has(row.id))h.cb({eventType:"INSERT",new:row,old:null});else if(JSON.stringify(old.get(row.id))!==JSON.stringify(row))h.cb({eventType:"UPDATE",new:row,old:old.get(row.id)})}this.last.set(table,next)}catch{}};await run();this.timer=setInterval(run,4000)}
+  subscribe(cb){cb?.("SUBSCRIBED");const hs=this.handlers.filter(h=>h.type==="postgres_changes");if(hs.length){this.poll(hs);this.timer=setInterval(()=>this.poll(hs),4000)}return this}
+  async poll(hs){
+   if(this.busy||!token()||(this.seen.size&&document.hidden))return;this.busy=true;
+   try{for(const table of new Set(hs.map(h=>h.filter.table))){
+    const j=await call("/db",{table,action:"select",columns:"*",filters:[],orders:[["created_at","desc"]],limit:300});
+    const old=this.seen.get(table),next=new Map();
+    for(const row of (j.data||[]).reverse()){
+     const sig=JSON.stringify(row);next.set(row.id,sig);if(!old)continue;
+     const event=!old.has(row.id)?"INSERT":old.get(row.id)!==sig?"UPDATE":null;
+     if(event)hs.filter(h=>h.filter.table===table&&h.filter.event===event).forEach(h=>h.cb({eventType:event,new:row}));
+    }
+    this.seen.set(table,next);
+   }}catch{}finally{this.busy=false}
+  }
+  send(){return Promise.resolve("ok")}
   presenceState(){return {}}
   track(){return Promise.resolve("ok")}
   unsubscribe(){clearInterval(this.timer);return Promise.resolve("ok")}
