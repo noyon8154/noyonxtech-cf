@@ -8,6 +8,8 @@ keep_vars = true
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+# these addresses must reach worker.js even when opened directly in the browser
+run_worker_first = ["/api/*", "/noyonxtech", "/noyonxtech/*", "/admin", "/admin.html"]
 
 [[d1_databases]]
 binding = "DB"
