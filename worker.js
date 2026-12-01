@@ -27,9 +27,19 @@ const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/"))
 const digest = async v => b64(await crypto.subtle.digest("SHA-256", utf8(v)));
 
 /* ---------- database upgrade (adds only what is missing; never drops data) ---------- */
-let ready;
-function ensureSchema(env) {
-  return ready ||= upgrade(env.DB).catch(e => { ready = null; throw e; });
+// Never keep a pending promise between requests: Workers cannot settle it from another request.
+// Only the finished result is remembered. Raise SCHEMA_VERSION when SCHEMA or the fixes change.
+const SCHEMA_VERSION = 1;
+let upgraded = false;
+async function ensureSchema(env) {
+  if (upgraded) return;
+  const db = env.DB;
+  await db.prepare("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)").run();
+  if (!await db.prepare("SELECT version FROM schema_version WHERE version=?").bind(SCHEMA_VERSION).first()) {
+    await upgrade(db);
+    await db.prepare("INSERT OR IGNORE INTO schema_version(version) VALUES(?)").bind(SCHEMA_VERSION).run();
+  }
+  upgraded = true;
 }
 async function upgrade(db) {
   for (const [table, cols] of Object.entries(SCHEMA)) {
