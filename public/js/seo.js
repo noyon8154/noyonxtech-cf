@@ -1,7 +1,7 @@
 // The single source of SEO metadata. Used by worker.js (first HTML response) and by site.js (in-app navigation).
 
 // Main address of the site. If the main domain changes, change it here, in public/robots.txt and in public/index.html.
-export const SITE_URL = "https://api.noyonxtech.cyou";
+export const SITE_URL = "https://www.noyonxtech.cyou";
 
 const BRAND = "NOYON X TECH";
 const PHONE = "+8801765228154";

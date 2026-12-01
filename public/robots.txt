@@ -9,4 +9,4 @@ Disallow: /profile/
 Disallow: /api/auth/
 Disallow: /api/imagekit-auth
 
-Sitemap: https://api.noyonxtech.cyou/sitemap.xml
+Sitemap: https://www.noyonxtech.cyou/sitemap.xml
