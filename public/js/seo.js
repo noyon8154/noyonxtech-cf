@@ -76,8 +76,8 @@ const crumbs = list => ({
   "@type": "BreadcrumbList",
   itemListElement: list.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: SITE_URL + path }))
 });
-const organization = { "@type": "Organization", "@id": SITE_URL + "/#organization", name: BRAND, url: SITE_URL + "/", logo: SITE_URL + "/og-image.png", telephone: PHONE, sameAs: SAME_AS };
-const website = { "@type": "WebSite", "@id": SITE_URL + "/#website", name: BRAND, url: SITE_URL + "/", inLanguage: "en", publisher: { "@id": organization["@id"] } };
+const organization = { "@type": "Organization", "@id": SITE_URL + "/#organization", name: BRAND, url: SITE_URL + "/", logo: SITE_URL + "/icon-512.png", telephone: PHONE, sameAs: SAME_AS };
+const website = { "@type": "WebSite", "@id": SITE_URL + "/#website", name: BRAND, alternateName: ["NoyonX Tech", "noyonxtech.cyou"], url: SITE_URL + "/", inLanguage: "en", publisher: { "@id": organization["@id"] } };
 const person = { "@type": "Person", "@id": SITE_URL + "/#noyon", name: "Noyon", jobTitle: "Full-Stack Web & App Developer", worksFor: { "@id": organization["@id"] }, telephone: PHONE, sameAs: SAME_AS };
 
 /**
