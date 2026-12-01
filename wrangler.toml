@@ -7,9 +7,10 @@ keep_vars = true
 [assets]
 directory = "./public"
 binding = "ASSETS"
-not_found_handling = "single-page-application"
-# these addresses must reach worker.js even when opened directly in the browser
-run_worker_first = ["/api/*", "/noyonxtech", "/noyonxtech/*", "/admin", "/admin.html"]
+# any address that is not a file goes to worker.js, which sends the page with its SEO tags and status code
+not_found_handling = "none"
+# these addresses match a file, but must still reach worker.js
+run_worker_first = ["/", "/index.html", "/api/*", "/noyonxtech", "/noyonxtech/*", "/admin", "/admin.html"]
 
 [[d1_databases]]
 binding = "DB"

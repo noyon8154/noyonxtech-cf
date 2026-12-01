@@ -13,6 +13,7 @@
 ## 2) Cloudflare-এ Deploy
 `main` branch-এ commit করলেই Cloudflare নিজে deploy করে। Database-এ যে column নেই, Worker নিজেই যোগ করে নেয় (কোনো data মুছে না), তাই হাতে SQL চালাতে হয় না।
 Admin page-এর file: `public/admin.html`, ঠিকানা: `/noyonxtech`।
+SEO-র বিবরণ নিচে `SEO` অংশে।
 
 ## 3) Admin account
 প্রথমে `noyonxtech@gmail.com` দিয়ে সাইটে Registration করুন। তারপর D1 Console-এ চালান:
@@ -38,3 +39,11 @@ Email verification/password reset email routes are not fully wired into the orig
 - Password reset email delivery and verification UI still need provider setup and final integration.
 - Before production use, run full tests on registration/login, role access, chat ownership and uploads. No production deployment is performed by this ZIP.
 - `users` and `sessions` table columns must match the existing D1 schema used during setup: users(id,email,password_hash,email_verified,created_at); sessions(token_hash,user_id,expires_at,created_at). Profiles must include id,email,display_name,avatar_url,bio,role,last_seen_at,created_at,updated_at. Projects and chat tables should match `migration.sql`/the existing schema.
+
+## SEO
+- প্রতিটা পেজের title, description, canonical, Open Graph, JSON-LD: `public/js/seo.js`
+- Sitemap: `/sitemap.xml` (নিজে তৈরি হয়, publish করা project সহ) · Robots: `/robots.txt`
+- Social share ছবি: `public/og-image.png` (1200×630)
+- মূল domain বদলালে তিন জায়গায় বদলান: `public/js/seo.js` (`SITE_URL`), `public/robots.txt`, `public/index.html`
+- Google Search Console: DNS দিয়ে verify করুন। HTML tag দিয়ে করতে চাইলে Google-এর দেওয়া `<meta name="google-site-verification" ...>` লাইনটি `public/index.html`-এ `<!--seo:end-->` এর পরে বসান।
+- Google-এ index হওয়ার কোনো নিশ্চয়তা নেই; সময় লাগতে পারে।

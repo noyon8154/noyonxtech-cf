@@ -1,0 +1,12 @@
+# NOYON X TECH
+# Private pages also send "noindex" and need a login. robots.txt is not a security measure.
+User-agent: *
+Allow: /
+Disallow: /noyonxtech
+Disallow: /admin
+Disallow: /chat/
+Disallow: /profile/
+Disallow: /api/auth/
+Disallow: /api/imagekit-auth
+
+Sitemap: https://api.noyonxtech.cyou/sitemap.xml
