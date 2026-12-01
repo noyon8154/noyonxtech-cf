@@ -313,7 +313,8 @@ async function sitemap(env) {
 ${urls.map(u => `  <url><loc>${xml(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}</url>`).join("\n")}
 </urlset>
 `;
-  return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": complete ? "public, max-age=3600" : "no-store" } });
+  // "noindex" keeps the file itself out of search results; search engines still read it as a sitemap
+  return new Response(body, { headers: { "x-robots-tag": "noindex", "content-type": "application/xml; charset=utf-8", "cache-control": complete ? "public, max-age=3600" : "no-store" } });
 }
 
 export default {
