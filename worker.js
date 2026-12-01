@@ -1,4 +1,5 @@
 // NOYON X TECH — Cloudflare Worker (D1 + static assets)
+import { SITE_URL, PUBLIC_PAGES, normalizePath, pageKind, projectId, seoFor, headHtml } from "./public/js/seo.js";
 const SCHEMA = {
   users: { id: "TEXT PRIMARY KEY", email: "TEXT", password_hash: "TEXT", email_verified: "INTEGER NOT NULL DEFAULT 0", created_at: "TEXT DEFAULT CURRENT_TIMESTAMP" },
   profiles: { id: "TEXT PRIMARY KEY", email: "TEXT", display_name: "TEXT", avatar_url: "TEXT", bio: "TEXT", phone: "TEXT", role: "TEXT DEFAULT 'user'", last_seen_at: "TEXT", created_at: "TEXT", updated_at: "TEXT" },
@@ -18,7 +19,7 @@ const ITERATIONS = 100000; // Cloudflare Workers maximum
 
 class HttpError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 const fail = (m, s) => { throw new HttpError(m, s); };
-const out = (v, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const out = (v, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 const uuid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const utf8 = v => new TextEncoder().encode(v);
@@ -264,6 +265,57 @@ async function crud(req, env) {
   fail("Invalid action");
 }
 
+/* ---------- pages and SEO ---------- */
+async function publishedProject(env, id) {
+  await ensureSchema(env);
+  const row = await env.DB.prepare("SELECT id,title,description,image_url,technologies,category FROM projects WHERE id=? AND published=1").bind(id).first();
+  return row ? fromDb("projects", row) : null;
+}
+
+/** index.html with the metadata and status code that belong to this address. */
+async function page(req, env, url) {
+  const kind = pageKind(url.pathname);
+  let project = null, notFound = kind === "unknown";
+  if (kind === "project") {
+    try {
+      project = await publishedProject(env, decodeURIComponent(projectId(url.pathname)));
+      notFound = !project;
+    } catch (e) {
+      if (e instanceof URIError) notFound = true; else console.error(e); // database trouble is not a 404
+    }
+  }
+  const meta = seoFor(url.pathname, { project, notFound });
+  const shell = await (await env.ASSETS.fetch(new Request(new URL("/", url)))).text();
+  // a function replacement keeps "$" in project text from being read as a pattern
+  const html = shell.replace(/<!--seo:start-->[\s\S]*<!--seo:end-->/, () => `<!--seo:start-->\n${headHtml(meta)}\n<!--seo:end-->`);
+  const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, must-revalidate" };
+  if (meta.robots?.startsWith("noindex")) headers["x-robots-tag"] = meta.robots;
+  return new Response(req.method === "HEAD" ? null : html, { status: notFound ? 404 : 200, headers });
+}
+
+const xml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Public pages plus every published project. */
+async function sitemap(env) {
+  const urls = Object.keys(PUBLIC_PAGES).map(p => ({ loc: SITE_URL + p }));
+  let complete = true;
+  try {
+    await ensureSchema(env);
+    const { results } = await env.DB.prepare("SELECT id,created_at,updated_at FROM projects WHERE published=1 ORDER BY created_at DESC LIMIT 5000").all();
+    for (const r of results) {
+      // lastmod only when the database really has a date
+      const date = /^\d{4}-\d\d-\d\d/.exec(r.updated_at || r.created_at || "")?.[0];
+      urls.push({ loc: `${SITE_URL}/workhistory/${encodeURIComponent(r.id)}`, lastmod: date });
+    }
+  } catch (e) { console.error(e); complete = false; }
+  const body = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map(u => `  <url><loc>${xml(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}</url>`).join("\n")}
+</urlset>
+`;
+  return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": complete ? "public, max-age=3600" : "no-store" } });
+}
+
 export default {
   async fetch(req, env) {
     try {
@@ -273,13 +325,18 @@ export default {
         // "/admin" (not "/admin.html"): the asset server redirects .html addresses
         const r = await env.ASSETS.fetch(new Request(new URL("/admin", url), req));
         const h = new Headers(r.headers);
-        h.set("X-Robots-Tag", "noindex,nofollow,noarchive");
+        h.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
         h.set("Cache-Control", "no-store");
         return new Response(r.body, { status: r.status, headers: h });
       }
       // the admin console is only served at /noyonxtech
       if (url.pathname === "/admin" || url.pathname === "/admin.html") return Response.redirect(new URL("/", url), 302);
-      return env.ASSETS.fetch(req);
+      if (req.method !== "GET" && req.method !== "HEAD") return env.ASSETS.fetch(req);
+      if (url.pathname === "/sitemap.xml") return await sitemap(env);
+      // one address per page: no trailing slash, and /index.html is the home page
+      const clean = url.pathname === "/index.html" ? "/" : normalizePath(url.pathname);
+      if (clean !== url.pathname && !clean.startsWith("//")) return Response.redirect(new URL(clean + url.search, url), 301);
+      return await page(req, env, url);
     } catch (e) {
       if (!(e instanceof HttpError)) console.error(e);
       return out({ error: e.message || "Server error" }, e.status || 500);

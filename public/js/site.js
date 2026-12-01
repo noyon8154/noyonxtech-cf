@@ -1,5 +1,6 @@
 import { sb, cfg, SITE, waLink, $, $$, esc, icon, avatar, initials, fmtDate, toast, modal, confirmBox, prepImage, uploadPublic, initTheme, applyTheme, getThemePref, resolveTheme, createPresence, probe, debounce } from "./core.js";
 import { ChatService, ChatView } from "./chat.js";
+import { applySeo, seoFor } from "./seo.js";
 
 initTheme();
 const app = $("#app");
@@ -79,9 +80,9 @@ function renderFooter() {
   const u = state.user;
   $("#footer").innerHTML = `<div class="wrap"><div class="ftr-grid">
     <div><a class="logo" href="/">${LOGO}<span>NOYON<b>X</b>TECH</span></a><p class="muted" style="margin-top:1rem;max-width:34ch">Websites, web apps, APIs and mobile apps — built from front end to back end.</p></div>
-    <div><h4>Pages</h4><ul>${NAV.map(([h, l]) => `<li><a href="${h}">${l}</a></li>`).join("")}</ul></div>
-    <div><h4>Account</h4><ul><li><a href="/chat">Chat</a></li>${u ? `<li><a href="/profile">Profile</a></li><li><a href="/profile/edit">Edit profile</a></li><li><a href="/profile/appearance">Appearance</a></li>` : `<li><a href="/login">Log in</a></li><li><a href="/signup">Sign up</a></li>`}</ul></div>
-    <div><h4>Contact</h4><ul><li><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp · ${SITE.phone}</a></li><li><a href="${SITE.facebook}" target="_blank" rel="noopener">${SITE.facebookLabel}</a></li></ul></div>
+    <div><h2>Pages</h2><ul>${NAV.map(([h, l]) => `<li><a href="${h}">${l}</a></li>`).join("")}</ul></div>
+    <div><h2>Account</h2><ul><li><a href="/chat">Chat</a></li>${u ? `<li><a href="/profile">Profile</a></li><li><a href="/profile/edit">Edit profile</a></li><li><a href="/profile/appearance">Appearance</a></li>` : `<li><a href="/login">Log in</a></li><li><a href="/signup">Sign up</a></li>`}</ul></div>
+    <div><h2>Contact</h2><ul><li><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp · ${SITE.phone}</a></li><li><a href="${SITE.facebook}" target="_blank" rel="noopener">${SITE.facebookLabel}</a></li></ul></div>
   </div><div class="ftr-bot"><span>© ${new Date().getFullYear()} NOYON X TECH. All rights reserved.</span><span>Web · Apps · APIs</span></div></div>`;
 }
 function markActive() {
@@ -192,10 +193,9 @@ async function render() {
   view.innerHTML = `<div class="wrap" style="padding:5rem 0;display:grid;place-items:center"><span class="spinner"></span></div>`;
   let out;
   try { out = matched ? await matched.fn(ctx) : notFound(); }
-  catch (err) { console.error(err); out = { title: "Error", html: `<div class="wrap empty"><h3>Something went wrong</h3><p>${esc(err.message || err)}</p><a class="btn btn-primary" href="/">Back to home</a></div>` }; }
+  catch (err) { console.error(err); out = { html: `<div class="wrap empty"><h3>Something went wrong</h3><p>${esc(err.message || err)}</p><a class="btn btn-primary" href="/">Back to home</a></div>` }; }
   if (token !== renderToken) return;
-  document.title = out.title ? `${out.title} — NOYON X TECH` : "NOYON X TECH — Full-Stack Web & App Developer";
-  if (out.desc) $('meta[name="description"]')?.setAttribute("content", out.desc);
+  applySeo(seoFor(path, { project: out.project, notFound: out.notFound }));
   view.innerHTML = `<div class="view">${out.html}</div>`;
   if (!/#/.test(location.href)) window.scrollTo(0, 0);
   await out.mount?.(view);
@@ -203,7 +203,7 @@ async function render() {
   $("#drawerHost").innerHTML = "";
 }
 const notFound = () => ({
-  title: "Page not found",
+  notFound: true,
   html: `<div class="wrap empty" style="min-height:60dvh"><h1 style="font-size:5rem">404</h1><h3>This page doesn't exist</h3><p>The link may be old or mistyped.</p><div class="cta-row"><a class="btn btn-primary" href="/">Go home</a><a class="btn btn-ghost" href="/workhistory">See work history</a></div></div>`
 });
 
@@ -235,7 +235,7 @@ const SERVICES = [
 const serviceTile = (s, list) => `<article class="tile ${s[4]}"><div class="ti">${icon(s[0], 24)}</div><h3>${s[1]}</h3><p>${s[2]}</p>${list ? `<ul>${s[3].map(x => `<li>${icon("check", 16)}${x}</li>`).join("")}</ul>` : ""}</article>`;
 const TECH = ["HTML5", "CSS3", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "Express", "PHP", "Laravel", "WordPress", "Python", "Django", "Flutter", "React Native", "MySQL", "PostgreSQL", "MongoDB", "REST APIs", "Git", "Docker", "Linux"];
 const workCard = p => `<a class="work" href="/workhistory/${esc(p.id)}">
-  <div class="work-img">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.title)}" loading="lazy">` : `<div class="work-ph">${esc(initials(p.title))}</div>`}</div>
+  <div class="work-img">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.title)} — project preview" loading="lazy" decoding="async">` : `<div class="work-ph">${esc(initials(p.title))}</div>`}</div>
   <div class="work-body"><h3>${esc(p.title)}</h3><p>${esc(p.description || "")}</p>
   <div class="tags">${(p.technologies || []).slice(0, 4).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
   <div class="work-foot"><span>View details</span>${icon("arrow", 18)}</div></div></a>`;
@@ -247,7 +247,6 @@ route("/", async () => {
   const techCount = list ? new Set(list.flatMap(p => p.technologies || [])).size : 0;
   const marq = [...TECH, ...TECH].map(t => `<span>${t}</span>`).join("");
   return {
-    title: "", desc: "NOYON X TECH — full-stack developer building websites, web apps, REST APIs, mobile apps, WordPress and e-commerce. Browse the work history, chat live or message on WhatsApp.",
     html: `
     <section class="hero"><div class="wrap hero-grid">
       <div>
@@ -295,46 +294,43 @@ route("/", async () => {
 });
 
 route("/about", () => ({
-  title: "About", desc: "About Noyon — full-stack web and app developer behind NOYON X TECH.",
   html: `<section class="page-hero"><div class="wrap"><h1>Hi, I'm Noyon.</h1><p class="lead">I'm the developer behind NOYON X TECH. I build practical, maintainable web products — from polished front ends to the APIs and databases behind them.</p></div></section>
   <section class="section" style="padding-top:2rem"><div class="wrap about-grid">
     <div class="skill-groups">
-      <div class="skill-group"><h4>Front end</h4><div class="tags">${["HTML5", "CSS3", "JavaScript", "TypeScript", "React", "Next.js", "Tailwind CSS", "Bootstrap", "Responsive design"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
-      <div class="skill-group"><h4>Back end</h4><div class="tags">${["Node.js", "Express", "PHP", "Laravel", "Python", "Django", "REST APIs", "WebSockets"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
-      <div class="skill-group"><h4>Mobile apps</h4><div class="tags">${["Flutter", "React Native", "Android", "iOS"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
-      <div class="skill-group"><h4>Databases</h4><div class="tags">${["MySQL", "PostgreSQL", "MongoDB", "Firebase", "Redis"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
-      <div class="skill-group"><h4>CMS & e-commerce</h4><div class="tags">${["WordPress", "WooCommerce", "Shopify"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
-      <div class="skill-group"><h4>Tools & deployment</h4><div class="tags">${["Git & GitHub", "Docker", "Linux", "Nginx", "Postman", "Hosting & domains"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
-      <div class="skill-group"><h4>Design & SEO</h4><div class="tags">${["UI/UX", "Figma", "SEO", "Performance", "Accessibility"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+      <div class="skill-group"><h2>Front end</h2><div class="tags">${["HTML5", "CSS3", "JavaScript", "TypeScript", "React", "Next.js", "Tailwind CSS", "Bootstrap", "Responsive design"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+      <div class="skill-group"><h2>Back end</h2><div class="tags">${["Node.js", "Express", "PHP", "Laravel", "Python", "Django", "REST APIs", "WebSockets"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+      <div class="skill-group"><h2>Mobile apps</h2><div class="tags">${["Flutter", "React Native", "Android", "iOS"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+      <div class="skill-group"><h2>Databases</h2><div class="tags">${["MySQL", "PostgreSQL", "MongoDB", "Firebase", "Redis"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+      <div class="skill-group"><h2>CMS & e-commerce</h2><div class="tags">${["WordPress", "WooCommerce", "Shopify"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+      <div class="skill-group"><h2>Tools & deployment</h2><div class="tags">${["Git & GitHub", "Docker", "Linux", "Nginx", "Postman", "Hosting & domains"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+      <div class="skill-group"><h2>Design & SEO</h2><div class="tags">${["UI/UX", "Figma", "SEO", "Performance", "Accessibility"].map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
       <div class="cta-row" style="margin-top:.5rem"><a class="btn btn-primary" href="/workhistory">See my work</a><a class="btn btn-ghost" href="/contact">Get in touch</a></div>
     </div>
     <div class="principles">
-      <div class="principle"><div class="ti">${icon("chat", 20)}</div><div><h4>Clear communication</h4><p>You get straight answers and regular updates — on chat or WhatsApp, in Bangla or English.</p></div></div>
-      <div class="principle"><div class="ti">${icon("shield", 20)}</div><div><h4>Secure by default</h4><p>Login, roles and access control are part of the build, not an afterthought.</p></div></div>
-      <div class="principle"><div class="ti">${icon("code", 20)}</div><div><h4>Built to last</h4><p>Readable code and sensible structure so the project is easy to extend later.</p></div></div>
-      <div class="principle"><div class="ti">${icon("globe", 20)}</div><div><h4>Works everywhere</h4><p>Tested on phones, tablets and desktops, in both dark and light themes.</p></div></div>
+      <div class="principle"><div class="ti">${icon("chat", 20)}</div><div><h2>Clear communication</h2><p>You get straight answers and regular updates — on chat or WhatsApp, in Bangla or English.</p></div></div>
+      <div class="principle"><div class="ti">${icon("shield", 20)}</div><div><h2>Secure by default</h2><p>Login, roles and access control are part of the build, not an afterthought.</p></div></div>
+      <div class="principle"><div class="ti">${icon("code", 20)}</div><div><h2>Built to last</h2><p>Readable code and sensible structure so the project is easy to extend later.</p></div></div>
+      <div class="principle"><div class="ti">${icon("globe", 20)}</div><div><h2>Works everywhere</h2><p>Tested on phones, tablets and desktops, in both dark and light themes.</p></div></div>
     </div></section>${ctaBand("Let's talk about your project.")}`
 }));
 
 route("/services", () => ({
-  title: "Services", desc: "Website development, backend and API development, web apps, mobile apps, databases, redesign and support.",
   html: `<section class="page-hero"><div class="wrap"><h1>Services</h1><p class="lead">Everything you need to take an idea from sketch to a live, secure web product.</p></div></section>
-  <section class="section" style="padding-top:2rem"><div class="wrap"><div class="bento">${SERVICES.map(s => serviceTile(s, true)).join("")}</div></div></section>
+  <section class="section" style="padding-top:2rem"><div class="wrap"><h2 class="sr">What I offer</h2><div class="bento">${SERVICES.map(s => serviceTile(s, true)).join("")}</div></div></section>
   <section class="section alt"><div class="wrap"><div class="sec-head"><h2>My toolbox</h2></div><div class="tags" style="gap:.6rem">${TECH.map(t => `<span class="chip">${t}</span>`).join("")}</div></div></section>${ctaBand("Need something specific?")}`
 }));
 
 route("/workhistory", async () => {
-  let list; try { list = await getProjects(true); } catch (e) { return { title: "Work History", html: `<div class="wrap empty" style="min-height:50dvh"><h3>Work history is unavailable</h3><p>${esc(e.message)}</p></div>` }; }
+  let list; try { list = await getProjects(true); } catch (e) { return { html: `<div class="wrap empty" style="min-height:50dvh"><h3>Work history is unavailable</h3><p>${esc(e.message)}</p></div>` }; }
   const counts = {}; list.forEach(p => (p.technologies || []).forEach(t => (counts[t] = (counts[t] || 0) + 1)));
   const techs = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
   const cats = [...new Set(list.map(p => p.category).filter(Boolean))];
   return {
-    title: "Work History", desc: "Projects built by NOYON X TECH: websites, APIs and web apps.",
     html: `<section class="page-hero"><div class="wrap"><h1>Work history</h1><p class="lead">Selected projects — each one built to be fast, responsive and easy to maintain.</p></div></section>
     <section class="section" style="padding-top:1rem"><div class="wrap">
       <div class="toolbar"><div class="search">${icon("search", 18)}<input id="wq" type="search" placeholder="Search projects" aria-label="Search projects"></div>
       <div class="filters" id="wf"><button class="chip active" data-t="">All</button>${cats.map(c => `<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join("")}${techs.map(t => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>
-      <div id="wgrid" class="work-grid"></div><div id="wempty" class="empty hidden"><h3>No projects found</h3><p>Try a different search or filter.</p></div>
+      <h2 class="sr">Projects</h2><div id="wgrid" class="work-grid"></div><div id="wempty" class="empty hidden"><h3>No projects found</h3><p>Try a different search or filter.</p></div>
     </div></section>${ctaBand("Want something like this?")}`,
     mount() {
       let q = "", tech = "", cat = "";
@@ -359,9 +355,9 @@ route("/workhistory/:id", async ({ params }) => {
   const { data: p, error } = await sb.from("projects").select("*").eq("id", params.id).eq("published", true).maybeSingle();
   if (error || !p) return notFound();
   return {
-    title: p.title, desc: (p.description || "").slice(0, 150),
+    project: p,
     html: `<div class="wrap"><section class="page-hero" style="padding-bottom:1.5rem"><div class="crumbs"><a href="/workhistory">Work history</a>${icon("chevR", 14)}<span>${esc(p.title)}</span></div><h1 style="max-width:20ch">${esc(p.title)}</h1></section>
-    <div class="detail"><div class="detail-img">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.title)}">` : `<div class="work-ph">${esc(initials(p.title))}</div>`}</div>
+    <div class="detail"><div class="detail-img">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.title)} — project screenshot" decoding="async">` : `<div class="work-ph">${esc(initials(p.title))}</div>`}</div>
       <aside class="detail-side"><p>${esc(p.description || "")}</p>
       <div class="tags">${(p.technologies || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
       <div class="cta-row">${p.live_url ? `<a class="btn btn-primary" href="${esc(p.live_url)}" target="_blank" rel="noopener">${icon("external", 18)}Live demo</a>` : ""}${p.github_url ? `<a class="btn btn-ghost" href="${esc(p.github_url)}" target="_blank" rel="noopener">${icon("code", 18)}GitHub</a>` : ""}</div>
@@ -370,7 +366,6 @@ route("/workhistory/:id", async ({ params }) => {
 });
 
 route("/contact", () => ({
-  title: "Contact", desc: "Contact NOYON X TECH on WhatsApp 01765228154, Facebook or live chat.",
   html: `<section class="page-hero"><div class="wrap"><h1>Let's talk.</h1><p class="lead">Pick the channel you like. I reply as soon as I can.</p></div></section>
   <section class="section" style="padding-top:2rem"><div class="wrap contact-grid">
     <a class="contact-card" href="${waLink()}" target="_blank" rel="noopener"><div class="ti" style="background:#25d366;color:#04200d">${icon("whatsapp", 26)}</div><strong>WhatsApp</strong><span>${SITE.phone}</span><span class="link-arrow">Open WhatsApp ${icon("arrow", 16)}</span></a>
@@ -386,7 +381,6 @@ const authMsg = (t, ok) => { const m = $("#fmsg"); m.textContent = t || ""; m.cl
 const friendly = m => /invalid login/i.test(m) ? "Email or password is incorrect." : /already registered/i.test(m) ? "This email already has an account. Try logging in." : /not confirmed/i.test(m) ? "Please confirm your email first, then log in." : m;
 
 route("/login", () => ({
-  title: "Log in",
   html: `<div class="auth"><form class="auth-card" id="loginForm" novalidate><h1>Welcome back</h1><p class="sub">Log in to chat with NOYON X TECH and manage your profile.</p>
     <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>${pwField("password", "Password", "current-password")}
     <div class="form-msg" id="fmsg" role="alert"></div><button class="btn btn-primary btn-block" id="sub">Log in</button>
@@ -408,7 +402,6 @@ route("/login", () => ({
 }), { name: "login" });
 
 route("/signup", () => ({
-  title: "Create account",
   html: `<div class="auth"><form class="auth-card" id="signForm" novalidate><h1>Create your account</h1><p class="sub">It takes a minute. Then you can message me directly.</p>
     <div class="field"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="60" required></div>
     <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>${pwField("password", "Password (8+ characters)", "new-password")}${pwField("password2", "Confirm password", "new-password")}
@@ -434,7 +427,6 @@ route("/signup", () => ({
 }), { name: "signup" });
 
 route("/forgot", () => ({
-  title: "Reset password",
   html: `<div class="auth"><form class="auth-card" id="fForm" novalidate><h1>Reset password</h1><p class="sub">Enter your email and we'll send a reset link.</p>
     <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
     <div class="form-msg" id="fmsg" role="alert"></div><button class="btn btn-primary btn-block" id="sub">Send reset link</button><p class="auth-alt"><a href="/login">Back to log in</a></p></form></div>`,
@@ -454,7 +446,7 @@ route("/chat", chatPage, { auth: true, name: "chat" });
 route("/chat/:id", chatPage, { auth: true, name: "chat" });
 async function chatPage({ params }) {
   return {
-    title: "Chat", html: `<div class="chat-page"><div class="wrap" id="chatRoot"><div class="chat-need"><span class="spinner"></span></div></div></div>`,
+    html: `<div class="chat-page"><div class="wrap" id="chatRoot"><div class="chat-need"><span class="spinner"></span></div></div></div>`,
     async mount() {
       await state.svcReady;
       const root = $("#chatRoot"), svc = state.svc;
@@ -503,7 +495,7 @@ async function profilePage({ params }) {
       </div></div></div>`;
   }
   return {
-    title: "Profile", html: `<div class="wrap"><div class="prof">${profileNav(tab)}<div>${body}</div></div></div>`,
+    html: `<div class="wrap"><div class="prof">${profileNav(tab)}<div>${body}</div></div></div>`,
     async mount() {
       $("#pOut").onclick = signOut;
       if (tab === "") sb.from("messages").select("id", { count: "exact", head: true }).eq("sender_id", u.id).then(r => { $("#msgCount").textContent = r.error ? "—" : r.count ?? 0; });
